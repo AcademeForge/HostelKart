@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="HostelKart: daily needs delivered to hostel students of JB Knowledge Park. Pay on call.">
+<title>HostelKart | Delivered to your hostel room</title>
+<link rel="icon" href="/img/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<script src="script.js"></script>
+</head>
+<body>
+<div class="progress" id="hk-progress" aria-hidden="true"></div>
+
+<div class="topbar"><div class="wrap">
+  <p><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg><span>Free delivery above ₹299 <span class="long">· Pay on call after we confirm your order</span></span></p>
+  <a href="#" data-act="orders">Track Order →</a>
+</div></div>
+<div class="notice">🎉 <b>HostelKart is live</b> for hostel students of JB Knowledge Park.</div>
+
+<nav class="nav" id="hk-nav"><div class="nav-in">
+  <a href="#hk-home" class="logo" aria-label="HostelKart home"><span class="logo-badge"><img class="brand-img" src="/img/logo.png" alt="HostelKart logo" height="38"></span><span class="logo-text"><b>Hostel<em>Kart</em></b><small>JB Knowledge Park</small></span></a>
+  <button class="burger" id="hk-burger" aria-label="Open menu" aria-expanded="false" aria-controls="hk-menu"><span></span><span></span><span></span></button>
+  <div class="nav-links" id="hk-menu">
+    <div class="nav-center">
+      <div class="dd"><button type="button" aria-haspopup="true">Shop <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+        <div class="dd-menu"><a href="#hk-shop" data-cat="all">All Products</a><a href="#hk-shop" data-cat="Snacks">Snacks</a><a href="#hk-shop" data-cat="Daily Needs">Daily Needs</a><a href="#hk-shop" data-cat="Toiletries">Toiletries</a><a href="#hk-shop" data-cat="Stationery">Stationery</a><a href="#hk-shop" data-cat="Electronics">Electronics</a><a href="#hk-shop" data-cat="Room Essentials">Room Essentials</a></div></div>
+      <a href="#hk-offers">Offers</a>
+      <a href="#" data-act="orders">Track Order</a>
+      <a href="#hk-help">Help</a>
+    </div>
+    <div class="nav-right">
+     
+      <button class="icon-btn" data-focus="search" aria-label="Search products"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></button>
+      <button class="nb" data-act="wish">Wishlist <span class="badge" id="hk-wish-count">0</span></button>
+      <button class="nb" id="hk-login-btn" data-act="login">Login</button>
+      <button class="cart-pill" data-act="cart" aria-label="Open cart">Cart <span id="hk-cart-count">0</span> <i>|</i> ₹<span id="hk-cart-total">0</span></button>
+    </div>
+  </div>
+</div></nav>
+
+<header class="hero" id="hk-home">
+  <h1>Everything your hostel room needs, <span class="grad">delivered</span></h1>
+  <p class="hero-sub">Snacks, toiletries, chargers, stationery and more for Boys, Girls and Sri Lanka hostels at JB Knowledge Park.</p>
+  
+  <form class="search-box" id="hk-search-form" role="search">
+    <input id="hk-search-input" placeholder="Search snacks, soap, charger…" aria-label="Search products" maxlength="50" autocomplete="off">
+    <button type="submit">Search</button>
+  </form>
+  <div class="hero-chips"><a href="#hk-shop" data-cat="Snacks">Snacks</a><a href="#hk-shop" data-cat="Daily Needs">Daily Needs</a><a href="#hk-shop" data-cat="Toiletries">Toiletries</a><a href="#hk-shop" data-cat="Stationery">Stationery</a><a href="#hk-shop" data-cat="Electronics">Electronics</a><a href="#hk-shop" data-cat="Room Essentials">Room Essentials</a></div>
+</header>
+
+<div class="trust-wrap"><div class="trust">
+  <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 3h15v13H1zM16 8h4l3 3v5h-7z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg><p><b>Fast delivery</b><span>To your hostel room</span></p></div>
+  <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg><p><b>Quality checked</b><span>Checked before delivery</span></p></div>
+  <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg><p><b>Pay on call</b><span>After we confirm</span></p></div>
+  <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z"/><path d="M7 7h.01"/></svg><p><b>Coupons &amp; offers</b><span>Save on every order</span></p></div>
+</div></div>
+
+<main>
+  <section class="sec reveal" id="hk-shop">
+    <h2>Shop for your room</h2>
+    <p class="sub">Browse by category. Login is needed only to add to cart or buy.</p>
+    <div class="bar" id="hk-categories" role="tablist" aria-label="Categories"></div>
+    <div class="tool">
+      <span class="note" id="hk-product-count" aria-live="polite"></span>
+      <select id="hk-sort" aria-label="Sort products">
+        <option value="">Sort: Featured</option><option value="rating">Top Rated</option>
+        <option value="price_asc">Price: Low to High</option><option value="price_desc">Price: High to Low</option>
+        <option value="discount">Biggest Savings</option>
+      </select>
+    </div>
+    <div class="cards" id="hk-product-grid"></div>
+  </section>
+
+  <section class="offers" id="hk-offers"><div class="sec reveal">
+    <h2>Save more on <span class="grad">every order</span></h2>
+    <p class="sub">Tap a coupon to copy it, then apply it in your cart.</p>
+    <div class="offer-grid">
+      <button class="offer" data-copy="HOSTEL10"><b>HOSTEL10</b><span>10% off on orders above ₹199</span><small>Tap to copy</small></button>
+      <button class="offer" data-copy="KART20"><b>KART20</b><span>20% off on orders above ₹599</span><small>Tap to copy</small></button>
+      <button class="offer" data-copy="FIRST5"><b>FIRST5</b><span>5% off on any order</span><small>Tap to copy</small></button>
+    </div>
+  </div></section>
+</main>
+
+<div class="cartbar"><div class="cartbar-in">
+  <span id="hk-cartbar-text">🛒 Cart is empty — add some stationery</span>
+  <div class="cartbar-actions"><button class="btn2" data-act="cart">View Cart 👜</button><button class="btn" data-act="checkout">Checkout →</button></div>
+</div></div>
+
+<footer class="site-footer">
+  <div class="footer-wrap">
+    <div class="footer-main">
+      <div class="footer-col footer-brand"><a href="#hk-home" class="logo"><span class="logo-badge"><img class="brand-img" src="/img/logo.png" alt="HostelKart logo" height="38"></span><span class="logo-text"><b>Hostel<em>Kart</em></b><small>JB Knowledge Park</small></span></a><p>Daily needs for hostel students, delivered to your room.</p></div>
+      <div class="footer-col"><h4>Shop</h4><ul><li><a href="#hk-shop" data-cat="Snacks">Snacks</a></li><li><a href="#hk-shop" data-cat="Daily Needs">Daily Needs</a></li><li><a href="#hk-shop" data-cat="Toiletries">Toiletries</a></li><li><a href="#hk-shop" data-cat="Stationery">Stationery</a></li><li><a href="#hk-shop" data-cat="Electronics">Electronics</a></li><li><a href="#hk-shop" data-cat="Room Essentials">Room Essentials</a></li></ul></div>
+      <div class="footer-col"><h4>My account</h4><ul><li><a href="#" data-act="login">Login / Sign up</a></li><li><a href="#" data-act="orders">Track order</a></li><li><a href="#" data-act="wish">Wishlist</a></li><li><a href="#" data-act="cart">My cart</a></li></ul></div>
+      <div class="footer-col" id="hk-help"><h4>Help</h4><ul><li><a href="#" data-cs="Contact us">Contact us</a></li><li><a href="#" data-cs="Returns">Returns</a></li></ul></div>
+    </div>
+    <div class="footer-bottom"><p>© 2026 HostelKart. All rights reserved.</p>
+       <div class="theme-switch" role="radiogroup" aria-label="Colour theme"><span class="ts-thumb" aria-hidden="true"></span>
+        <button role="radio" data-theme-set="light" aria-label="Light theme" title="Light"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+        <button role="radio" data-theme-set="system" aria-label="System theme" title="System"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></button>
+        <button role="radio" data-theme-set="dark" aria-label="Dark theme" title="Dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<a class="float-help" href="#" data-cs="Chat support" aria-label="Chat support"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.9 3.3 2.7 10.7c-1 .4-1 1.4-.2 1.6l4.9 1.5 1.9 5.9c.2.6.9.8 1.4.4l2.7-2.2 4.9 3.6c.6.4 1.4.1 1.6-.6L23 4.5c.2-.9-.5-1.5-1.1-1.2zM9 13.4l9.3-5.8-7.4 6.9-.3 3.1z"/></svg></a>
+<button class="to-top" id="hk-to-top" aria-label="Back to top">↑</button>
+<div class="modal" id="hk-modal" role="dialog" aria-modal="true"><div class="box" id="hk-modal-box"></div></div>
+<div class="toast" id="hk-toast" role="status" aria-live="polite"></div>
+</body>
+</html>
