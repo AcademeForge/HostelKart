@@ -2,13 +2,11 @@
 <html lang="en" data-theme="light">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://nltmolhlwgsrxadknzzq.supabase.co" crossorigin>
 <meta name="description" content="HostelKart: daily needs delivered to hostel students of JB Knowledge Park. Pay on call.">
 <title>HostelKart | Delivered to your hostel room</title>
 <link rel="icon" href="/img/hostel.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="style.css">
 <script src="script.js"></script>
 </head>
@@ -17,9 +15,9 @@
 
 <div class="topbar"><div class="wrap">
   <p><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg><span>Free delivery above ₹299 <span class="long">· Pay on call after we confirm your order</span></span></p>
-  <a href="#" data-act="orders">Track Order →</a>
+  <a href="#" data-act="orders">Track order</a>
 </div></div>
-<div class="notice">🎉 <b>HostelKart is live</b> for hostel students of JB Knowledge Park.</div>
+<div class="notice"><b>HostelKart is live</b> for hostel students of JB Knowledge Park.</div>
 
 <nav class="nav" id="hk-nav"><div class="nav-in">
   <a href="#hk-home" class="logo" aria-label="HostelKart home"><span class="logo-badge"><img class="brand-img" src="/img/hostel.png" alt="HostelKart logo" height="38"></span><span class="logo-text"><b>Hostel<em>Kart</em></b><small>JB Knowledge Park</small></span></a>
@@ -61,7 +59,7 @@
 </div></div>
 
 <main>
-  <section class="sec reveal" id="hk-shop">
+  <section class="sec" id="hk-shop">
     <h2>Shop for your room</h2>
     <p class="sub">Browse by category. Login is needed only to add to cart or buy.</p>
     <div class="bar" id="hk-categories" role="tablist" aria-label="Categories"></div>
@@ -76,7 +74,7 @@
     <div class="cards" id="hk-product-grid"></div>
   </section>
 
-  <section class="offers" id="hk-offers"><div class="sec reveal">
+  <section class="offers" id="hk-offers"><div class="sec">
     <h2>Save more on <span class="grad">every order</span></h2>
     <p class="sub">Tap a coupon to copy it, then apply it in your cart.</p>
     <div class="offer-grid">
@@ -88,8 +86,8 @@
 </main>
 
 <div class="cartbar"><div class="cartbar-in">
-  <span id="hk-cartbar-text">🛒 Cart is empty — add some stationery</span>
-  <div class="cartbar-actions"><button class="btn2" data-act="cart">View Cart 👜</button><button class="btn" data-act="checkout">Checkout →</button></div>
+  <span id="hk-cartbar-text">Your cart is empty</span>
+  <div class="cartbar-actions"><button class="btn2" data-act="cart">View cart</button><button class="btn" data-act="checkout">Checkout</button></div>
 </div></div>
 
 <footer class="site-footer">
@@ -112,6 +110,7 @@
 
 <a class="float-help" href="#" data-cs="Chat support" aria-label="Chat support"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.9 3.3 2.7 10.7c-1 .4-1 1.4-.2 1.6l4.9 1.5 1.9 5.9c.2.6.9.8 1.4.4l2.7-2.2 4.9 3.6c.6.4 1.4.1 1.6-.6L23 4.5c.2-.9-.5-1.5-1.1-1.2zM9 13.4l9.3-5.8-7.4 6.9-.3 3.1z"/></svg></a>
 <button class="to-top" id="hk-to-top" aria-label="Back to top">↑</button>
+<nav class="tabbar" aria-label="Main"><button data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></svg><span>Home</span></button><button data-focus="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zm10 2-4.300-4.300"/></svg><span>Search</span></button><button data-act="cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l1 13H5zM9 8a3 3 0 0 1 6 0"/></svg><span>Cart</span><i id="hk-tab-count"></i></button><button data-act="orders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10"/></svg><span>Orders</span></button><button data-act="login"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"/></svg><span>Account</span></button></nav>
 <div class="modal" id="hk-modal" role="dialog" aria-modal="true"><div class="box" id="hk-modal-box"></div></div>
 <div class="toast" id="hk-toast" role="status" aria-live="polite"></div>
 </body>
