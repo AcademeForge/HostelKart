@@ -272,3 +272,39 @@ input:focus,select:focus{outline:none;border-color:var(--pri);box-shadow:0 0 0 3
 .logo-badge{width:44px;height:44px}
 .offer{border-color:var(--accent)}
 .tag{background:var(--accent);color:#252525}
+
+/* ===== v2: app-like UI ===== */
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+button,a{touch-action:manipulation}button:active{transform:scale(.96)}
+body.locked{overflow:hidden}.tabbar{display:none}
+.card{animation:none;transform:none;opacity:1;display:flex;flex-direction:column}.card .in{flex:1;display:flex;flex-direction:column;gap:6px}.card [data-slot]{margin-top:auto}
+.card h3{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.heart{color:var(--mut);display:grid;place-items:center}.heart svg{fill:none}.heart.on{color:var(--pri)}.heart.on svg{fill:var(--pri)}
+.step{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1.5px solid var(--pri);border-radius:10px;min-height:42px}
+.step button{width:42px;height:40px;border:0;background:none;color:var(--pri);font-size:22px}.row .step{flex:none}
+.hero-img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:14px;margin-bottom:12px}
+.cpn{display:flex;gap:8px;margin-top:12px}.cpn input{margin:0}.cpn .btn2{width:auto;margin:0}
+.sticky{position:sticky;bottom:0}
+@media(max-width:760px){
+body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}body.has-cart{padding-bottom:calc(132px + env(safe-area-inset-bottom))}
+.topbar,.notice,.trust-wrap,.burger,.nav-links,.float-help,.to-top,.hero h1,.hero-sub,.hero-chips,#hk-shop>h2,#hk-shop>.sub,.footer-col:not(.footer-brand):not(#hk-help){display:none!important}
+.nav{position:static}.nav-in{min-height:56px;padding:8px 14px}
+.hero{position:sticky;top:0;z-index:40;margin:0;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;min-height:0;background:var(--bg);text-align:left}
+.search-box{margin:0;max-width:none}.search-box button{display:none}
+input,select{font-size:16px!important}.search-box input{width:100%;min-height:46px}
+.sec{padding:8px 12px 24px}
+#hk-categories{display:flex;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;gap:8px;margin:0 -12px;padding:2px 12px 8px;scrollbar-width:none}#hk-categories button{flex:none;white-space:nowrap}
+.tool{margin:6px 0 10px}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.card .imgw{aspect-ratio:1;height:auto}.card img{width:100%;height:100%;object-fit:cover}.card .in{padding:10px}.card h3{font-size:14px;margin:0}
+.card .price{display:flex;flex-wrap:wrap;gap:2px 6px;font-size:13px}.card .btn{width:100%;margin:0;min-height:42px}
+.tag{font-size:10px}
+.offer-grid{display:flex;overflow-x:auto;gap:10px}.offer{flex:0 0 75%}
+.tabbar{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:90;background:var(--nav);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom)}
+.tabbar button{position:relative;height:63px;border:0;background:none;color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px}
+.tabbar svg{width:22px;height:22px}.tabbar i{position:absolute;top:7px;left:calc(50% + 6px);min-width:17px;border-radius:9px;background:var(--pri);color:#fff;font:700 11px/17px system-ui}.tabbar i:empty{display:none}
+.cartbar{display:none}.has-cart .cartbar{display:block;position:fixed;left:10px;right:10px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:80;background:var(--pri);color:#fff;border:0;border-radius:14px;padding:8px 10px 8px 14px}
+.cartbar-in{display:flex;flex-direction:row;align-items:center;justify-content:space-between;padding:0}.cartbar .btn{display:none}.cartbar .btn2{width:auto;margin:0;background:#fff;color:#C93620;border:0}
+.modal{align-items:flex-end;padding:0;z-index:200}.modal .box,.modal .box.wide{width:100%;max-width:none;max-height:88dvh;overflow-y:auto;border-radius:20px 20px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom));overscroll-behavior:contain}
+.toast{bottom:auto;top:calc(12px + env(safe-area-inset-top));z-index:300}
+}
