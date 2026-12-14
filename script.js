@@ -21,11 +21,11 @@ const CATS = ['all', 'Snacks', 'Daily Needs', 'Toiletries', 'Stationery', 'Elect
 const PAY = "Pay on Call after confirming order";
 const HOSTELS = ["Boys Hostel", "Girls Hostel", "Sri Lanka Hostel"];
 const STEPS = ["Placed", "Confirmed", "Packed", "Delivered"];
-const FALLBACK = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><rect width="400" height="400" fill="#e5efe8"/><text x="200" y="230" font-size="120" text-anchor="middle">🛍️</text></svg>');
+const FALLBACK = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><rect width="400" height="400" fill="#f3e7d9"/><text x="200" y="210" font-size="32" font-family="sans-serif" fill="#8a7b6c" text-anchor="middle">HostelKart</text></svg>');
 const EMPTY_CART = () => ({ items: [], totals: { subtotal: 0, discount: 0, delivery: 0, total: 0 }, count: 0 });
 
 const $ = (s) => document.querySelector(s);
-const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const esc = (v) =>String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const inr = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");
 
 const S = { session: null, user: null, cat: "all", sort: "", search: "", products: [], wishItems: [], wish: new Set(), cart: EMPTY_CART(), coupon: null };
@@ -44,20 +44,21 @@ async function raw(action, params, token) {
   const h = { "Content-Type": "application/json" };
   if (token) h.Authorization = "Bearer " + token;
   let res;
-  try { res = await fetch(API_URL, { method: "POST", headers: h, body: JSON.stringify({ action, ...params }) }); }
+  try { res = await fetch(API_URL, { method: "POST", keepalive: true, headers: h, body: JSON.stringify({ action, ...params }) }); }
   catch { throw Object.assign(new Error("Network error. Check your connection."), { status: 0 }); }
   const j = await res.json().catch(() => ({ ok: false, error: "Bad server response" }));
   if (!j.ok) throw Object.assign(new Error(j.error || "Request failed"), { status: res.status });
   return j.data;
 }
+let refreshing = null;
 async function api(action, params = {}, retry = true) {
   try { return await raw(action, params, S.session?.access_token); }
   catch (e) {
     if (e.status !== 401) throw e;
     if (!retry || !S.session?.refresh_token) { clearAuth(); throw e; }
     try {
-      const r = await raw("refresh", { refresh_token: S.session.refresh_token });
-      S.session = r.session; save();
+      refreshing ||= raw("refresh", { refresh_token: S.session.refresh_token }).then((r) => { S.session = r.session; save(); }).finally(() => { refreshing = null; });
+      await refreshing;
     } catch (err) {
       if (err.status >= 400 && err.status < 500) clearAuth();
       throw err;
@@ -65,113 +66,134 @@ async function api(action, params = {}, retry = true) {
     return api(action, params, false);
   }
 }
-function clearAuth() { S.session = S.user = null; S.wish = new Set(); S.cart = EMPTY_CART(); save(); paintNav(); paintProducts(); }
+function clearAuth() { S.session = S.user = null; S.wish = new Set(); S.cart = EMPTY_CART(); keep("hk_cart", S.cart); save(); paintNav(); paintProducts(); }
 const run = async (fn) => { try { return await fn(); } catch (e) { toast(e.message); } };
 
-/* ---------- modal ---------- */
+/* ---------- modal (bottom sheet on phones) ---------- */
+let view = "";
 function openModal(html, wide) {
   const b = $("#hk-modal-box"); b.className = "box" + (wide ? " wide" : "");
   b.innerHTML = '<button class="x" data-close aria-label="Close">✕</button>' + html;
-  $("#hk-modal").classList.add("open");
+  if (!$("#hk-modal").classList.contains("open")) history.pushState({ sheet: 1 }, "");
+  $("#hk-modal").classList.add("open"); document.body.classList.add("locked"); view = "";
 }
-const closeModal = () => $("#hk-modal").classList.remove("open");
-const needLogin = () => { if (S.session) return false; toast("Please login first 🔒"); openAuth(); return true; };
+function hideModal() { $("#hk-modal").classList.remove("open"); document.body.classList.remove("locked"); view = ""; }
+function closeModal() { hideModal(); if (history.state?.sheet) history.back(); }
+addEventListener("popstate", hideModal);
+const needLogin = () => { if (S.session) return false; toast("Please login first"); openAuth(); return true; };
 
-/* ---------- nav ---------- */
+/* ---------- storage, nav ---------- */
+const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* full or blocked */ } };
 function paintNav() {
-  $("#hk-login-btn").textContent = S.user ? "👤 " + S.user.name.split(" ")[0] : "Login";
+  const n = S.cart.count, total = Number(S.cart.totals.total || 0);
+  $("#hk-login-btn").textContent = S.user ? S.user.name.split("")[0] : "Login";
   $("#hk-wish-count").textContent = S.wish.size;
-  $("#hk-cart-count").textContent = S.cart.count;
-  $("#hk-cart-total").textContent = Number(S.cart.totals.total || 0).toLocaleString("en-IN");
-  $("#hk-cartbar-text").textContent = S.cart.count ? `🛒 ${S.cart.count} item(s) in cart — ${inr(S.cart.totals.total)}` : "🛒 Cart is empty — add something";
+  $("#hk-cart-count").textContent = n; $("#hk-tab-count").textContent = n || "";
+  $("#hk-cart-total").textContent = total.toLocaleString("en-IN");
+  $("#hk-cartbar-text").textContent = n ? `${n} item${n > 1 ? "s" : ""} · ${inr(total)}` : "Your cart is empty";
+  document.body.classList.toggle("has-cart", n > 0);
 }
-function bumpCart() { const p = $(".cart-pill"); p.classList.remove("bump"); void p.offsetWidth; p.classList.add("bump"); }
 function closeMenu() { $("#hk-menu").classList.remove("open"); $("#hk-burger").setAttribute("aria-expanded", "false"); }
 
-/* ---------- products ---------- */
-let loadSeq = 0;
-async function loadProducts() {
-  const seq = ++loadSeq;
-  $("#hk-product-grid").innerHTML = '<div class="skel"></div>'.repeat(6);
-  try {
-    const list = await raw("products", { category: S.cat, sort: S.sort, search: S.search });
-    if (seq !== loadSeq) return; // a newer request has started
-    S.products = list;
-  } catch (e) {
-    if (seq === loadSeq) $("#hk-product-grid").innerHTML = `<p class="empty">${esc(e.message)}</p>`;
-    return;
-  }
+/* ---------- products: cached, filtered on the device ---------- */
+const HEART = '<svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2"><path d="M12 21S3 15 3 8.8C3 6 5 4 7.6 4c1.8 0 3.400 1 4.400 2.600C13 5 14.600 4 16.400 4 19 4 21 6 21 8.800 21 15 12 21 12 21z"/></svg>';
+let ALL = read("hk_products", []);
+const find = (id) =>ALL.find((x) => x.id === id) || S.wishItems.find((x) => x.id === id);
+function showProducts() {
+  const q = S.search.toLowerCase();
+  const list = ALL.filter((p) => (S.cat === "all" || p.category === S.cat) && (!q || `${p.name} ${p.category} ${p.description} ${p.tag}`.toLowerCase().includes(q)));
+  const sorts = { price_asc: (a, b) => a.price - b.price, price_desc: (a, b) => b.price - a.price, rating: (a, b) => b.rating_avg - a.rating_avg, discount: (a, b) => b.discount_pct - a.discount_pct };
+  S.products = sorts[S.sort] ? list.sort(sorts[S.sort]) : list;
   paintProducts();
 }
-function card(p, i = 0) {
-  const off = p.discount_pct > 0 ? `<em>${p.discount_pct}% off</em>` : "";
-  return `<article class="card" style="--i:${i}">${p.tag ? `<span class="tag">${esc(p.tag)}</span>` : ""}
-    <button class="heart" data-wish="${p.id}" aria-label="Toggle wishlist">${S.wish.has(p.id) ? "❤️" : "🤍"}</button>
-    <div class="imgw"><img src="${esc(p.image_url)}" alt="${esc(p.name)}" loading="lazy" data-detail="${p.id}"></div>
-    <div class="in"><span class="cat">${esc(p.category)}</span><h3>${esc(p.name)}</h3>
-    <span class="rate">⭐ ${Number(p.rating_avg).toFixed(1)} (${p.rating_count})</span>
-    <span class="price"><b>${inr(p.price)}</b><s>${inr(p.mrp)}</s>${off}</span>
-    <button class="btn" data-add="${p.id}" ${p.stock < 1 ? "disabled" : ""}>${p.stock < 1 ? "Out of stock" : "Add to Cart 🛒"}</button></div></article>`;
+async function loadProducts() {
+  if (ALL.length) showProducts(); else $("#hk-product-grid").innerHTML = '<div class="skel"></div>'.repeat(6);
+  try { ALL = await raw("products", { limit: 100 }); keep("hk_products", ALL); showProducts(); }
+  catch (e) { if (!ALL.length) $("#hk-product-grid").innerHTML = `<p class="empty">${esc(e.message)}</p><button class="btn2" data-retry>Try again</button>`; }
+}
+const inCart = (id) =>S.cart.items.find((i) => i.product_id === id)?.qty || 0;
+const stepper = (id, q) => `<div class="step"><button data-step="${id}" data-v="${q - 1}" aria-label="Decrease">−</button><b>${q}</b><button data-step="${id}" data-v="${q + 1}" aria-label="Increase">+</button></div>`;
+function action(p) {
+  const q = inCart(p.id);
+  return q ? stepper(p.id, q) : `<button class="btn" data-step="${p.id}" data-v="1" ${p.stock < 1 ? "disabled" : ""}>${p.stock < 1 ? "Out of stock" : "Add"}</button>`;
+}
+const price = (p) => `<span class="price"><b>${inr(p.price)}</b>${p.mrp > p.price ? `<s>${inr(p.mrp)}</s><em>${p.discount_pct}% off</em>` : ""}</span>`;
+function card(p, i) {
+  return `<article class="card" style="--i:${Math.min(i, 8)}">${p.tag ? `<span class="tag">${esc(p.tag)}</span>` : ""}
+    <button class="heart ${S.wish.has(p.id) ? "on" : ""}" data-wish="${p.id}" aria-label="Wishlist">${HEART}</button>
+    <div class="imgw"><img src="${esc(p.image_url)}" alt="${esc(p.name)}" loading="${i < 4 ? "eager" : "lazy"}" decoding="async" data-detail="${p.id}"></div>
+    <div class="in"><h3>${esc(p.name)}</h3>${price(p)}<div data-slot="${p.id}">${action(p)}</div></div></article>`;
 }
 function paintProducts() {
-  $("#hk-product-grid").innerHTML = S.products.length ? S.products.map((p, i) => card(p, i)).join("") : '<p class="empty">No products found 😕</p>';
-  $("#hk-product-count").textContent = S.products.length + " product(s)";
+  $("#hk-product-grid").innerHTML = S.products.length ? S.products.map(card).join("") : '<p class="empty">No products found</p>';
+  $("#hk-product-count").textContent = S.products.length + " products";
   $("#hk-categories").innerHTML = CATS.map((c) => `<button class="${c === S.cat ? "on" : ""}" data-cat="${c}">${c === "all" ? "All" : c}</button>`).join("");
   paintNav();
 }
 function detail(id) {
-  const p = S.products.find((x) => x.id === id) || S.wishItems.find((x) => x.id === id); if (!p) return;
-  openModal(`<img src="${esc(p.image_url)}" alt="${esc(p.name)}" style="width:100%;border-radius:16px;margin-bottom:12px;aspect-ratio:4/3;object-fit:cover">
-    <span class="cat">${esc(p.category)}</span><h2>${esc(p.name)}</h2>
-    <p class="rate">⭐ ${Number(p.rating_avg).toFixed(1)} (${p.rating_count} reviews)</p>
-    <p class="note">${esc(p.description)}</p>
-    <p class="price"><b>${inr(p.price)}</b><s>${inr(p.mrp)}</s>${p.discount_pct > 0 ? `<em>${p.discount_pct}% off</em>` : ""}</p>
-    <p class="note">${p.stock < 1 ? "Out of stock" : p.stock < 10 ? "Only " + p.stock + " left!" : "In stock"}</p>
-    <button class="btn" data-add="${p.id}" ${p.stock < 1 ? "disabled" : ""}>Add to Cart 🛒</button>`);
+  const p = find(id); if (!p) return;
+  openModal(`<img class="hero-img" src="${esc(p.image_url)}" alt="${esc(p.name)}"><h2>${esc(p.name)}</h2>${price(p)}
+    <p class="note">${esc(p.description)}</p><p class="note">${p.stock < 1 ? "Out of stock" : p.stock < 10 ? "Only " + p.stock + " left" : "In stock"}</p>
+    <div data-slot="${p.id}">${action(p)}</div>`);
 }
 
-/* ---------- cart ---------- */
+/* ---------- cart: updates on screen first, saves in the background ---------- */
+let chain = Promise.resolve(), pending = 0, coupons = [];
+function paintCart() {
+  keep("hk_cart", S.cart); paintNav();
+  document.querySelectorAll("[data-slot]").forEach((el) => { const p = find(+el.dataset.slot); if (p) el.innerHTML = action(p); });
+  if (view === "cart") renderCart();
+}
+function adopt(c) { if (!S.session) return; S.cart = c; S.coupon = c.coupon; paintCart(); }
 async function loadCart() {
   if (!S.session) return paintNav();
-  try { S.cart = await api("cart_get", { coupon: S.coupon }); S.coupon = S.cart.coupon; } catch { /* handled in api() */ }
-  paintNav();
+  try { const c = await api("cart_get", { coupon: S.coupon }); if (!pending) adopt(c); } catch { /* keep the cached cart */ }
 }
-async function addToCart(id) {
+function setQty(id, qty) {
   if (needLogin()) return;
-  await run(async () => { S.cart = await api("cart_add", { product_id: id, qty: 1, coupon: S.coupon }); S.coupon = S.cart.coupon; paintNav(); bumpCart(); toast("Added to cart ✅"); });
+  const items = S.cart.items, i = items.findIndex((x) => x.product_id === id), p = find(id) || items[i];
+  if (!p) return;
+  qty = Math.max(0, Math.min(qty, p.stock, 10));
+  if (!qty) { if (i >= 0) items.splice(i, 1); }
+  else if (i >= 0) items[i].qty = qty;
+  else items.push({ product_id: id, name: p.name, image_url: p.image_url, price: p.price, stock: p.stock, qty });
+  const subtotal = items.reduce((n, x) => n + x.price * x.qty, 0), delivery = subtotal && subtotal < 299 ? 40 : 0;
+  S.cart = { items, coupon: S.coupon, count: items.reduce((n, x) => n + x.qty, 0), totals: { subtotal, discount: 0, delivery, total: subtotal + delivery } };
+  navigator.vibrate?.(10); paintCart(); pending++;
+  chain = chain.then(async () => {
+    try { const c = await api("cart_set", { product_id: id, qty, coupon: S.coupon }); pending--; if (!pending) adopt(c); }
+    catch (e) { pending--; toast(e.message); if (!pending) await loadCart(); }
+  });
 }
-async function setQty(id, qty) {
-  await run(async () => { S.cart = await api("cart_set", { product_id: id, qty, coupon: S.coupon }); S.coupon = S.cart.coupon; paintNav(); openCart(); });
+function renderCart() {
+  const c = S.cart, t = c.totals, box = $("#hk-modal-box"), y = box.scrollTop;
+  const rows = c.items.map((i) => `<div class="row"><img src="${esc(i.image_url)}" alt=""><div class="grow"><b>${esc(i.name)}</b><br>${inr(i.price)}</div>${stepper(i.product_id, i.qty)}</div>`).join("");
+  openModal(`<h2>Your cart</h2>${rows || '<p class="empty">Your cart is empty</p><button class="btn" data-close>Start shopping</button>'}
+    ${c.items.length ? `<div class="cpn"><input id="hk-coupon-input" placeholder="Coupon code" maxlength="30" value="${esc(S.coupon || "")}"><button class="btn2" id="hk-coupon-apply">Apply</button></div>
+    ${c.coupon_error ? `<p class="msg">${esc(c.coupon_error)}</p>` : ""}
+    <div class="chips">${coupons.map((k) => `<button data-cpn="${esc(k.code)}">${esc(k.code)}</button>`).join("")}</div>
+    <div class="sum"><span>Subtotal</span><b>${inr(t.subtotal)}</b></div>
+    ${t.discount ? `<div class="sum"><span>Discount</span><b style="color:var(--ok)">-${inr(t.discount)}</b></div>` : ""}
+    <div class="sum"><span>Delivery</span><b>${t.delivery ? inr(t.delivery) : "Free"}</b></div>
+    <div class="sum t"><span>Total</span><b>${inr(t.total)}</b></div>
+    <button class="btn sticky" data-act="checkout">Checkout</button>` : ""}`);
+  view = "cart"; box.scrollTop = y;
 }
 async function openCart() {
   if (needLogin()) return;
-  await loadCart();
-  if (needLogin()) return; // session may have expired
-  const c = S.cart, t = c.totals;
-  let coupons = []; try { coupons = await raw("coupons", {}); } catch { /* optional */ }
-  const rows = c.items.map((i) => `<div class="row"><img src="${esc(i.image_url)}" alt=""><div class="grow"><b>${esc(i.name)}</b><br>${inr(i.price)}</div>
-    <div class="qty"><button data-qty="${i.product_id}" data-v="${i.qty - 1}" aria-label="Decrease">−</button><b>${i.qty}</b><button data-qty="${i.product_id}" data-v="${i.qty + 1}" aria-label="Increase">+</button></div>
-    <button class="x" style="position:static" data-qty="${i.product_id}" data-v="0" aria-label="Remove">🗑</button></div>`).join("");
-  openModal(`<h2>👜 Your Cart</h2>${rows || '<p class="empty">Your cart is empty</p>'}
-    ${c.items.length ? `<div style="display:flex;gap:8px;margin-top:12px"><input id="hk-coupon-input" placeholder="Coupon code" style="margin:0" maxlength="30" value="${esc(S.coupon || "")}"><button class="btn2" style="width:auto;margin:0" id="hk-coupon-apply">Apply</button></div>
-    ${c.coupon_error ? `<p class="msg">${esc(c.coupon_error)}</p>` : ""}
-    <div class="chips" style="margin-top:8px">${coupons.map((k) => `<button data-cpn="${esc(k.code)}" title="${esc(k.description)}">${esc(k.code)}</button>`).join("")}</div>
-    <div class="sum"><span>Subtotal</span><b>${inr(t.subtotal)}</b></div>
-    ${t.discount ? `<div class="sum"><span>Discount (${esc(c.coupon)})</span><b style="color:var(--ok)">-${inr(t.discount)}</b></div>` : ""}
-    <div class="sum"><span>Delivery</span><b>${t.delivery ? inr(t.delivery) : "FREE ✨"}</b></div>
-    <div class="sum t"><span>Total</span><b>${inr(t.total)}</b></div>
-    <p class="note">${t.delivery ? "Free delivery above ₹299" : "You get free delivery 🎉"}</p>
-    <button class="btn" data-act="checkout">Checkout →</button>` : ""}`);
+  renderCart();
+  if (!coupons.length) raw("coupons", {}).then((k) => { coupons = k; if (view === "cart") renderCart(); }).catch(() => {});
+  await chain; await loadCart();
 }
 
 /* ---------- checkout ---------- */
 async function openCheckout() {
   if (needLogin()) return;
-  await loadCart();
-  if (needLogin()) return; // session may have expired
+  await chain;
   if (!S.cart.items.length) { toast("Your cart is empty"); return; }
   const u = S.user || {};
-  openModal(`<h2>✨ Checkout</h2><p class="note">Enter delivery details</p>
+  openModal(`<h2>Checkout</h2><p class="note">Enter delivery details</p>
     <input id="hk-checkout-name" placeholder="Full name" value="${esc(u.name)}" maxlength="80" autocomplete="name">
     <input id="hk-checkout-phone" placeholder="10-digit mobile number" value="${esc(u.phone)}" maxlength="10" inputmode="numeric" autocomplete="tel">
     <select id="checkout-hostel" aria-label="Hostel"><option value="">Select your hostel</option>${HOSTELS.map((h) => `<option ${u.hostel === h ? "selected" : ""}>${h}</option>`).join("")}</select>
@@ -179,38 +201,27 @@ async function openCheckout() {
     <input id="checkout-erp" placeholder="ERP number" value="${esc(u.erp_no)}" maxlength="20">
     <select id="checkout-pay" aria-label="Payment"><option>${PAY}</option></select>
     <div class="sum t"><span>Payable</span><b>${inr(S.cart.totals.total)}</b></div>
-    <p class="msg" id="hk-checkout-msg"></p><button class="btn" id="hk-place-order">Place Order 💖</button>`);
+    <p class="msg" id="hk-checkout-msg"></p><button class="btn" id="hk-place-order">Place Order</button>`);
 }
 async function placeOrder() {
-  const b = $("#hk-place-order"), v = (id) => $(id).value.trim();
+  const b = $("#hk-place-order"), v = (id) =>$(id).value.trim();
   const d = { name: v("#hk-checkout-name"), phone: v("#hk-checkout-phone"), hostel: v("#checkout-hostel"), room_no: v("#checkout-room"), erp_no: v("#checkout-erp"), payment: PAY, coupon: S.coupon };
   if (!d.name || !d.hostel || !d.room_no || !d.erp_no) { $("#hk-checkout-msg").textContent = "Fill your name, hostel, room number and ERP number"; return; }
   if (!/^[6-9]\d{9}$/.test(d.phone)) { $("#hk-checkout-msg").textContent = "Enter a valid 10-digit mobile number"; return; }
   b.disabled = true; b.textContent = "Placing…";
   try {
+    await chain;
     const o = await api("order_place", d);
     S.user = { ...S.user, phone: d.phone, hostel: d.hostel, room_no: d.room_no, erp_no: d.erp_no }; save(); S.coupon = null;
-    await Promise.all([loadCart(), loadProducts()]);
-    openModal(`<h2>🎉 Order placed</h2><div class="ord"><p>Order ID: <b>${esc(o.id)}</b></p><p>Total: <b>${inr(o.total)}</b></p><p>Payment: <b>${esc(o.payment)}</b></p><p>Deliver to: <b>${esc(d.hostel)}, Room ${esc(d.room_no)}</b></p><p>We will call you to confirm. Pay on that call.</p></div>
-      <button class="btn" style="margin-top:12px" data-act="orders">Track My Order 📦</button>`);
-    confetti();
-  } catch (e) { $("#hk-checkout-msg").textContent = e.message; b.disabled = false; b.textContent = "Place Order 💖"; }
+    S.cart = EMPTY_CART(); paintCart(); loadProducts();
+    openModal(`<h2>Order placed</h2><div class="ord"><p>Order ID: <b>${esc(o.id)}</b></p><p>Total: <b>${inr(o.total)}</b></p><p>Payment: <b>${esc(o.payment)}</b></p><p>Deliver to: <b>${esc(d.hostel)}, Room ${esc(d.room_no)}</b></p><p>We will call you to confirm. Pay on that call.</p></div>
+      <button class="btn" style="margin-top:12px" data-act="orders">Track My Order</button>`);
+  } catch (e) { $("#hk-checkout-msg").textContent = e.message; b.disabled = false; b.textContent = "Place Order "; }
 }
-function confetti() {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const cols = ["#E94B2C", "#C93620", "#FFB347", "#252525"], frag = document.createDocumentFragment();
-  for (let i = 0; i < 70; i++) {
-    const s = document.createElement("i"), x = Math.random() * 100, dur = 1.8 + Math.random() * 1.6;
-    s.style.cssText = `position:fixed;top:-12px;left:${x}vw;width:${6 + Math.random() * 6}px;height:${8 + Math.random() * 8}px;background:${cols[i % cols.length]};z-index:500;border-radius:2px;pointer-events:none`;
-    s.animate([{ transform: "translateY(0) rotate(0)", opacity: 1 }, { transform: `translate(${(Math.random() - .5) * 200}px,105vh) rotate(${Math.random() * 720}deg)`, opacity: .8 }], { duration: dur * 1000, easing: "cubic-bezier(.3,.6,.5,1)" }).onfinish = () => s.remove();
-    frag.appendChild(s);
-  }
-  document.body.appendChild(frag);
-}
-
 /* ---------- orders / wishlist / auth ---------- */
 async function openOrders() {
   if (needLogin()) return;
+  openModal('<h2>My orders</h2><p class="note">Loading…</p>', true);
   await run(async () => {
     const list = await api("orders_list");
     const html = list.map((o) => `<div class="ord"><b>${esc(o.id)}</b> · ${esc(new Date(o.created_at).toLocaleDateString("en-IN"))} · ${inr(o.total)}
@@ -218,45 +229,47 @@ async function openOrders() {
       <p class="note">${esc(o.status)}</p>
       ${(o.order_items || []).map((i) => `<p>${esc(i.name)} × ${i.qty}</p>`).join("")}
       ${o.step === 1 ? `<button class="btn2" data-cancel="${esc(o.id)}">Cancel order</button>` : ""}</div>`).join("");
-    openModal(`<h2>📦 My Orders</h2>${html || '<p class="empty">No orders yet</p>'}`, true);
+    openModal(`<h2>My Orders</h2>${html || '<p class="empty">No orders yet</p>'}`, true);
   });
 }
 async function openWish() {
   if (needLogin()) return;
   await run(async () => {
     const list = await api("wishlist_get"); S.wishItems = list; S.wish = new Set(list.map((p) => p.id)); paintNav();
-    openModal(`<h2>❤️ Wishlist</h2>${list.map((p) => `<div class="row"><img src="${esc(p.image_url)}" alt=""><div class="grow"><b>${esc(p.name)}</b><br>${inr(p.price)}</div>
-      <button class="btn" style="width:auto" data-add="${p.id}">Add</button><button class="x" style="position:static" data-wish="${p.id}" data-reopen aria-label="Remove">🗑</button></div>`).join("") || '<p class="empty">Nothing saved yet</p>'}`);
+    openModal(`<h2>Wishlist</h2>${list.map((p) => `<div class="row"><img src="${esc(p.image_url)}" alt=""><div class="grow"><b>${esc(p.name)}</b><br>${inr(p.price)}</div>
+      <button class="btn" style="width:auto" data-add="${p.id}">Add</button><button class="x" style="position:static" data-wish="${p.id}" data-reopen aria-label="Remove">Remove</button></div>`).join("") || '<p class="empty">Nothing saved yet</p>'}`);
   });
 }
 async function toggleWish(id, reopen) {
   if (needLogin()) return;
-  await run(async () => { const r = await api("wishlist_toggle", { product_id: id }); r.wished ? S.wish.add(id) : S.wish.delete(id); paintProducts(); if (reopen) openWish(); });
+  const flip = () => { S.wish.has(id) ? S.wish.delete(id) : S.wish.add(id); paintProducts(); };
+  flip();
+  try { await api("wishlist_toggle", { product_id: id }); if (reopen) openWish(); } catch (e) { flip(); toast(e.message); }
 }
 let authMode = "login";
 function openAuth() {
   if (S.user) {
-    openModal(`<h2>Hello, ${esc(S.user.name)} 💖</h2><p class="note">${esc(S.user.email)}</p>
-      <button class="btn" data-act="orders">My Orders 📦</button><button class="btn2" id="hk-logout">Logout 🚪</button>`);
+    openModal(`<h2>Hello, ${esc(S.user.name)}</h2><p class="note">${esc(S.user.email)}</p>
+      <button class="btn" data-act="orders">My Orders</button><button class="btn2" id="hk-logout">Logout</button>`);
     return;
   }
-  openModal(`<h2>Welcome to HostelKart 📚</h2><p class="note">Login or create an account to shop</p>
+  openModal(`<h2>Welcome to HostelKart</h2><p class="note">Login or create an account to shop</p>
     <div class="tabs"><button data-mode="login" class="${authMode === "login" ? "on" : ""}">Login</button><button data-mode="signup" class="${authMode === "signup" ? "on" : ""}">Sign Up</button></div>
     ${authMode === "signup" ? '<input id="hk-auth-name" placeholder="Your name (optional)" maxlength="60" autocomplete="name">' : ""}
     <input id="hk-auth-email" type="email" placeholder="Email address" maxlength="120" autocomplete="email">
     <input id="hk-auth-pass" type="password" placeholder="Password (6+ characters)" maxlength="72" autocomplete="${authMode === "login" ? "current-password" : "new-password"}">
-    <p class="msg" id="hk-auth-msg"></p><button class="btn" id="hk-auth-submit">${authMode === "login" ? "Login ✨" : "Create Account ✨"}</button>`);
+    <p class="msg" id="hk-auth-msg"></p><button class="btn" id="hk-auth-submit">${authMode === "login" ? "Login " : "Create Account "}</button>`);
 }
 async function submitAuth() {
-  const b = $("#hk-auth-submit"); if (!b || b.disabled) return; b.disabled = true;
+  const b = $("#hk-auth-submit"); if (!b || b.disabled) return; b.disabled = true; b.textContent = "Please wait…";
   try {
     const d = await raw(authMode === "login" ? "login" : "register", { email: $("#hk-auth-email").value.trim(), password: $("#hk-auth-pass").value, name: $("#hk-auth-name")?.value.trim() });
-    S.session = d.session; S.user = d.user; save(); closeModal(); toast("Welcome, " + d.user.name + " 💖");
-    await Promise.all([loadCart(), api("wishlist_get").then((l) => { S.wish = new Set(l.map((p) => p.id)); }).catch(() => {})]);
-    paintProducts();
-  } catch (e) { $("#hk-auth-msg").textContent = e.message; b.disabled = false; }
+    S.session = d.session; S.user = d.user; save(); closeModal(); toast("Welcome, " + d.user.name + "");
+    loadCart(); loadWish();
+  } catch (e) { $("#hk-auth-msg").textContent = e.message; b.disabled = false; b.textContent = "Try again"; }
 }
-async function logout() { try { await api("logout"); } catch { /* ignore */ } clearAuth(); closeModal(); toast("Logged out"); }
+function loadWish() { api("wishlist_get").then((l) => { S.wishItems = l; S.wish = new Set(l.map((p) => p.id)); paintProducts(); }).catch(() => {}); }
+function logout() { api("logout").catch(() => {}); clearAuth(); closeModal(); toast("Logged out"); }
 
 /* ---------- animations / UX ---------- */
 function countUp(el) {
@@ -307,7 +320,7 @@ document.addEventListener("DOMContentLoaded", () => {
   $("#hk-burger").onclick = () => { const o = $("#hk-menu").classList.toggle("open"); $("#hk-burger").setAttribute("aria-expanded", String(o)); };
 
   document.addEventListener("click", (e) => {
-    const t = e.target.closest("button,a,img,[data-act],[data-cat],[data-cs],[data-copy],[data-focus]"); if (!t) return;
+    const t = e.target.closest("button,a,img,[data-tab],[data-act],[data-cat],[data-cs],[data-copy],[data-focus]"); if (!t) return;
     const d = t.dataset;
     if (d.themeSet) { try { localStorage.setItem(THEME_KEY, d.themeSet); } catch { /* ignore */ } applyTheme(d.themeSet); return; }
     // stop placeholder links (bare "#" or full URL ending in "#") from jumping/reloading
@@ -316,31 +329,35 @@ document.addEventListener("DOMContentLoaded", () => {
       const a = { cart: openCart, checkout: openCheckout, orders: openOrders, wish: openWish, login: openAuth }[d.act];
       closeMenu(); a?.();
     }
-    else if (d.cs) toast(d.cs + " — coming soon 🚀");
-    else if (d.copy) { (navigator.clipboard?.writeText(d.copy) ?? Promise.reject()).then(() => toast("Copied " + d.copy + " ✅"), () => toast("Your code: " + d.copy)); }
-    else if (d.focus) { closeMenu(); $("#hk-search-input").scrollIntoView({ block: "center", behavior: "smooth" }); setTimeout(() => $("#hk-search-input").focus({ preventScroll: true }), 400); }
+    else if (d.cs) toast(d.cs + " — coming soon");
+    else if (d.copy) { (navigator.clipboard?.writeText(d.copy) ?? Promise.reject()).then(() => toast("Copied " + d.copy + ""), () => toast("Your code: " + d.copy)); }
+    else if (d.focus) { closeMenu(); $("#hk-search-input").scrollIntoView({ block: "center", behavior: "smooth" }); setTimeout(() =>$("#hk-search-input").focus({ preventScroll: true }), 400); }
     else if (d.cat) {
-      closeMenu(); S.cat = d.cat; S.search = ""; $("#hk-search-input").value = ""; loadProducts();
+      closeMenu(); S.cat = d.cat; S.search = ""; $("#hk-search-input").value = ""; showProducts();
       if (t.tagName === "A") { e.preventDefault(); $("#hk-shop").scrollIntoView({ behavior: "smooth" }); }
     }
-    else if (d.add) addToCart(+d.add);
+    else if (d.step) setQty(+d.step, +d.v);
+    else if (d.add) setQty(+d.add, inCart(+d.add) + 1);
+    else if ("retry" in d) loadProducts();
+    else if (d.tab) { closeModal(); scrollTo({ top: 0, behavior: "smooth" }); }
     else if (d.wish) { toggleWish(+d.wish, "reopen" in d); t.classList.add("pop"); }
     else if (d.detail) detail(+d.detail);
-    else if (d.qty) setQty(+d.qty, +d.v);
-    else if (d.cpn) { S.coupon = d.cpn; openCart(); }
+    else if (d.cpn) { S.coupon = d.cpn; loadCart(); }
     else if (d.cancel) run(async () => { await api("order_cancel", { id: d.cancel }); toast("Order cancelled"); await loadProducts(); openOrders(); });
     else if (d.mode) { authMode = d.mode; openAuth(); }
-    else if (t.id === "hk-coupon-apply") { S.coupon = $("#hk-coupon-input").value.trim().toUpperCase() || null; openCart(); }
+    else if (t.id === "hk-coupon-apply") { S.coupon = $("#hk-coupon-input").value.trim().toUpperCase() || null; loadCart(); }
     else if (t.id === "hk-place-order") placeOrder();
     else if (t.id === "hk-auth-submit") submitAuth();
     else if (t.id === "hk-logout") logout();
   });
-  $("#hk-search-form").addEventListener("submit", (e) => { e.preventDefault(); S.search = $("#hk-search-input").value.trim(); loadProducts().then(() => $("#hk-shop").scrollIntoView({ behavior: "smooth" })); });
-  $("#hk-sort").onchange = (e) => { S.sort = e.target.value; loadProducts(); };
+  const toShop = () =>$("#hk-shop").scrollIntoView({ behavior: "smooth" });
+  $("#hk-search-form").addEventListener("submit", (e) => { e.preventDefault(); $("#hk-search-input").blur(); toShop(); });
+  $("#hk-search-input").addEventListener("input", (e) => { S.search = e.target.value.trim(); S.cat = "all"; showProducts(); });
+  $("#hk-sort").onchange = (e) => { S.sort = e.target.value; showProducts(); };
 
-  initObservers(); initScroll(); initTilt(); paintNav();
-  (async () => {
-    await loadProducts();
-    if (S.session) { await loadCart(); api("wishlist_get").then((l) => { S.wish = new Set(l.map((p) => p.id)); paintProducts(); }).catch(() => {}); }
-  })();
+  initScroll();
+  if (S.session) S.cart = read("hk_cart", S.cart);
+  paintNav(); loadProducts();
+  if (S.session) { loadCart(); loadWish(); }
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 });
