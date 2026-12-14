@@ -19,6 +19,7 @@ document.addEventListener("error", (e) => {
 
 const CATS = ['all', 'Snacks', 'Daily Needs', 'Toiletries', 'Stationery', 'Electronics', 'Room Essentials'];
 const PAY = "Pay on Call after confirming order";
+const WA_BTN = '<a class="btn2 wa" href="https://wa.me/916378651661" target="_blank" rel="noopener">WhatsApp +91 63786 51661</a>';
 const HOSTELS = ["Boys Hostel", "Girls Hostel", "Sri Lanka Hostel"];
 const STEPS = ["Placed", "Confirmed", "Packed", "Delivered"];
 const FALLBACK = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><rect width="400" height="400" fill="#f3e7d9"/><text x="200" y="210" font-size="32" font-family="sans-serif" fill="#8a7b6c" text-anchor="middle">HostelKart</text></svg>');
@@ -88,7 +89,7 @@ const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } cat
 function paintNav() {
   const n = S.cart.count, total = Number(S.cart.totals.total || 0);
   $("#hk-login-btn").textContent = S.user ? S.user.name.split("")[0] : "Login";
-  $("#hk-wish-count").textContent = S.wish.size;
+  $("#hk-wish-count").textContent = S.wish.size; $("#hk-wish-badge").textContent = S.wish.size || "";
   $("#hk-cart-count").textContent = n; $("#hk-tab-count").textContent = n || "";
   $("#hk-cart-total").textContent = total.toLocaleString("en-IN");
   $("#hk-cartbar-text").textContent = n ? `${n} item${n > 1 ? "s" : ""} · ${inr(total)}` : "Your cart is empty";
@@ -125,7 +126,33 @@ function card(p, i) {
     <div class="imgw"><img src="${esc(p.image_url)}" alt="${esc(p.name)}" loading="${i < 4 ? "eager" : "lazy"}" decoding="async" data-detail="${p.id}"></div>
     <div class="in"><h3>${esc(p.name)}</h3>${price(p)}<div data-slot="${p.id}">${action(p)}</div></div></article>`;
 }
+function paintHome() {
+  const home = S.cat === "all" && !S.search;
+  $("#hk-extra").hidden = !home;
+  $("#hk-deliver").textContent = S.user?.hostel ? `Delivering to ${S.user.hostel}, Room ${S.user.room_no}` : "Delivering to JB Knowledge Park hostels";
+  if (!home) return;
+  const live = ALL.filter((p) => p.stock > 0), hot = (p) => (p.tag === "Trending" ? 2 : p.tag ? 1 : 0);
+  const fill = (id, list) => { $("#" + id).innerHTML = list.slice(0, 8).map((p) => card(p, 9)).join(""); $("#" + id + "-wrap").hidden = !list.length; };
+  fill("hk-trending", [...live].sort((a, b) => hot(b) - hot(a) || b.rating_count - a.rating_count));
+  fill("hk-deals", live.filter((p) => p.discount_pct >= 15).sort((a, b) => b.discount_pct - a.discount_pct));
+  fill("hk-budget", live.filter((p) => p.price <= 99));
+}
+function initHome() {
+  const box = $("#hk-slider"), dots = [...$("#hk-dots").children], input = $("#hk-search-input");
+  const at = () => Math.round(box.scrollLeft / (box.firstElementChild.offsetWidth + 10));
+  box.addEventListener("scroll", () => dots.forEach((d, i) => d.classList.toggle("on", i === at())), { passive: true });
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  let touched = 0, word = 0;
+  box.addEventListener("touchstart", () => { touched = Date.now(); }, { passive: true });
+  setInterval(() => {
+    if (document.hidden) return;
+    if (Date.now() - touched > 8000 && box.scrollTo) box.scrollTo({ left: ((at() + 1) % dots.length) * (box.firstElementChild.offsetWidth + 10), behavior: "smooth" });
+    const words = ["noodles", "soap", "charger", "notebook", "bedsheet", "earphones"];
+    input.placeholder = `Search "${words[word++ % words.length]}"`;
+  }, 3500);
+}
 function paintProducts() {
+  paintHome();
   $("#hk-product-grid").innerHTML = S.products.length ? S.products.map(card).join("") : '<p class="empty">No products found</p>';
   $("#hk-product-count").textContent = S.products.length + " products";
   $("#hk-categories").innerHTML = CATS.map((c) => `<button class="${c === S.cat ? "on" : ""}" data-cat="${c}">${c === "all" ? "All" : c}</button>`).join("");
@@ -135,7 +162,10 @@ function detail(id) {
   const p = find(id); if (!p) return;
   openModal(`<img class="hero-img" src="${esc(p.image_url)}" alt="${esc(p.name)}"><h2>${esc(p.name)}</h2>${price(p)}
     <p class="note">${esc(p.description)}</p><p class="note">${p.stock < 1 ? "Out of stock" : p.stock < 10 ? "Only " + p.stock + " left" : "In stock"}</p>
-    <div data-slot="${p.id}">${action(p)}</div>`);
+    <div data-slot="${p.id}">${action(p)}</div>
+    <div class="two"><button class="btn2 heart-btn" data-wish="${p.id}">Save / unsave</button><button class="btn2" data-share="${p.id}">Share</button></div>
+    <h3>Similar items</h3><div class="rail">${ALL.filter((x) => x.category === p.category && x.id !== p.id).slice(0, 6).map((x) => card(x, 9)).join("")}</div>`);
+  $("#hk-modal-box").scrollTop = 0;
 }
 
 /* ---------- cart: updates on screen first, saves in the background ---------- */
@@ -201,7 +231,7 @@ async function openCheckout() {
     <input id="checkout-erp" placeholder="ERP number" value="${esc(u.erp_no)}" maxlength="20">
     <select id="checkout-pay" aria-label="Payment"><option>${PAY}</option></select>
     <div class="sum t"><span>Payable</span><b>${inr(S.cart.totals.total)}</b></div>
-    <p class="msg" id="hk-checkout-msg"></p><button class="btn" id="hk-place-order">Place Order</button>`);
+    <p class="note">No returns once a product is delivered.</p><p class="msg" id="hk-checkout-msg"></p><button class="btn" id="hk-place-order">Place Order</button>`);
 }
 async function placeOrder() {
   const b = $("#hk-place-order"), v = (id) =>$(id).value.trim();
@@ -219,38 +249,52 @@ async function placeOrder() {
   } catch (e) { $("#hk-checkout-msg").textContent = e.message; b.disabled = false; b.textContent = "Place Order "; }
 }
 /* ---------- orders / wishlist / auth ---------- */
+let lastOrders = [];
+function orderAgain(id) {
+  const items = lastOrders.find((o) => o.id === id)?.order_items || [];
+  let missed = 0;
+  items.forEach((i) => { const p = ALL.find((x) => x.name === i.name && x.stock > 0); p ? setQty(p.id, i.qty) : missed++; });
+  openCart(); if (missed) toast(missed + " item(s) no longer available");
+}
 async function openOrders() {
   if (needLogin()) return;
   openModal('<h2>My orders</h2><p class="note">Loading…</p>', true);
   await run(async () => {
-    const list = await api("orders_list");
+    const list = await api("orders_list"); lastOrders = list;
     const html = list.map((o) => `<div class="ord"><b>${esc(o.id)}</b> · ${esc(new Date(o.created_at).toLocaleDateString("en-IN"))} · ${inr(o.total)}
       <div class="steps">${STEPS.map((_, i) => `<i class="${o.step > i ? "d" : ""}"></i>`).join("")}</div>
       <p class="note">${esc(o.status)}</p>
       ${(o.order_items || []).map((i) => `<p>${esc(i.name)} × ${i.qty}</p>`).join("")}
+      <button class="btn2" data-again="${esc(o.id)}">Order again</button>
       ${o.step === 1 ? `<button class="btn2" data-cancel="${esc(o.id)}">Cancel order</button>` : ""}</div>`).join("");
-    openModal(`<h2>My Orders</h2>${html || '<p class="empty">No orders yet</p>'}`, true);
+    openModal(`<h2>My Orders</h2>${html || '<p class="empty">No orders yet</p>'}${WA_BTN}`, true);
   });
+}
+function renderWish() {
+  const list = [...S.wish].map(find).filter(Boolean);
+  openModal(`<h2>Wishlist (${list.length})</h2>${list.map((p) => `<div class="row"><img src="${esc(p.image_url)}" alt="" data-detail="${p.id}"><div class="grow"><b>${esc(p.name)}</b><br>${inr(p.price)}<br><button class="link" data-wish="${p.id}">Remove</button></div><div class="slot" data-slot="${p.id}">${action(p)}</div></div>`).join("") || '<p class="empty">Tap the heart on any product to save it here.</p><button class="btn" data-close>Browse products</button>'}`);
+  view = "wish";
 }
 async function openWish() {
   if (needLogin()) return;
-  await run(async () => {
-    const list = await api("wishlist_get"); S.wishItems = list; S.wish = new Set(list.map((p) => p.id)); paintNav();
-    openModal(`<h2>Wishlist</h2>${list.map((p) => `<div class="row"><img src="${esc(p.image_url)}" alt=""><div class="grow"><b>${esc(p.name)}</b><br>${inr(p.price)}</div>
-      <button class="btn" style="width:auto" data-add="${p.id}">Add</button><button class="x" style="position:static" data-wish="${p.id}" data-reopen aria-label="Remove">Remove</button></div>`).join("") || '<p class="empty">Nothing saved yet</p>'}`);
-  });
+  renderWish();
+  try { S.wishItems = await api("wishlist_get"); S.wish = new Set(S.wishItems.map((p) => p.id)); paintNav(); if (view === "wish") renderWish(); } catch (e) { toast(e.message); }
 }
-async function toggleWish(id, reopen) {
+async function toggleWish(id) {
   if (needLogin()) return;
-  const flip = () => { S.wish.has(id) ? S.wish.delete(id) : S.wish.add(id); paintProducts(); };
-  flip();
-  try { await api("wishlist_toggle", { product_id: id }); if (reopen) openWish(); } catch (e) { flip(); toast(e.message); }
+  const flip = () => {
+    S.wish.has(id) ? S.wish.delete(id) : S.wish.add(id); paintProducts();
+    document.querySelectorAll(`.heart[data-wish="${id}"]`).forEach((b) => b.classList.toggle("on", S.wish.has(id)));
+    if (view === "wish") renderWish();
+  };
+  flip(); toast(S.wish.has(id) ? "Saved to wishlist" : "Removed from wishlist");
+  try { await api("wishlist_toggle", { product_id: id }); } catch (e) { flip(); toast(e.message); }
 }
 let authMode = "login";
 function openAuth() {
   if (S.user) {
     openModal(`<h2>Hello, ${esc(S.user.name)}</h2><p class="note">${esc(S.user.email)}</p>
-      <button class="btn" data-act="orders">My Orders</button><button class="btn2" id="hk-logout">Logout</button>`);
+      <button class="btn2" data-act="orders">My orders</button><button class="btn2" data-act="wish">Wishlist (${S.wish.size})</button><button class="btn2" data-act="cart">Cart (${S.cart.count})</button><button class="btn2" data-jump="#hk-offers">Offers and coupons</button><button class="btn2" data-policy>Return policy</button>${WA_BTN}<button class="btn2" id="hk-logout">Logout</button>`);
     return;
   }
   openModal(`<h2>Welcome to HostelKart</h2><p class="note">Login or create an account to shop</p>
@@ -320,7 +364,7 @@ document.addEventListener("DOMContentLoaded", () => {
   $("#hk-burger").onclick = () => { const o = $("#hk-menu").classList.toggle("open"); $("#hk-burger").setAttribute("aria-expanded", String(o)); };
 
   document.addEventListener("click", (e) => {
-    const t = e.target.closest("button,a,img,[data-tab],[data-act],[data-cat],[data-cs],[data-copy],[data-focus]"); if (!t) return;
+    const t = e.target.closest("button,a,img,[data-policy],[data-tab],[data-jump],[data-act],[data-cat],[data-cs],[data-copy],[data-focus]"); if (!t) return;
     const d = t.dataset;
     if (d.themeSet) { try { localStorage.setItem(THEME_KEY, d.themeSet); } catch { /* ignore */ } applyTheme(d.themeSet); return; }
     // stop placeholder links (bare "#" or full URL ending in "#") from jumping/reloading
@@ -339,7 +383,12 @@ document.addEventListener("DOMContentLoaded", () => {
     else if (d.step) setQty(+d.step, +d.v);
     else if (d.add) setQty(+d.add, inCart(+d.add) + 1);
     else if ("retry" in d) loadProducts();
-    else if (d.tab) { closeModal(); scrollTo({ top: 0, behavior: "smooth" }); }
+    else if ("policy" in d) openModal(`<h2>Returns</h2><p>No returns once a product is delivered.</p><p class="note">Please check your items when you receive them.</p>${WA_BTN}`);
+    else if (d.again) orderAgain(d.again);
+    else if (d.jump) { closeModal(); setTimeout(() => $(d.jump).scrollIntoView({ behavior: "smooth" }), 150); }
+    else if (d.share) { const p = find(+d.share), data = { title: p.name, text: `${p.name} for ${inr(p.price)} on HostelKart`, url: location.origin }; navigator.share ? navigator.share(data).catch(() => {}) : navigator.clipboard?.writeText(`${data.text} ${data.url}`).then(() => toast("Link copied")); }
+    else if (d.rail) $("#" + d.rail).scrollBy({ left: +d.v * 660, behavior: "smooth" });
+    else if (d.tab) { closeModal(); S.cat = "all"; S.search = ""; $("#hk-search-input").value = ""; showProducts(); scrollTo({ top: 0, behavior: "smooth" }); }
     else if (d.wish) { toggleWish(+d.wish, "reopen" in d); t.classList.add("pop"); }
     else if (d.detail) detail(+d.detail);
     else if (d.cpn) { S.coupon = d.cpn; loadCart(); }
@@ -355,7 +404,13 @@ document.addEventListener("DOMContentLoaded", () => {
   $("#hk-search-input").addEventListener("input", (e) => { S.search = e.target.value.trim(); S.cat = "all"; showProducts(); });
   $("#hk-sort").onchange = (e) => { S.sort = e.target.value; showProducts(); };
 
-  initScroll();
+  initScroll(); initHome();
+  history.scrollRestoration = "manual";
+  const sheet = $("#hk-modal-box"); let y0 = null;
+  sheet.addEventListener("touchstart", (e) => { y0 = sheet.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
+  sheet.addEventListener("touchend", (e) => { if (y0 !== null && e.changedTouches[0].clientY - y0 > 110) closeModal(); }, { passive: true });
+  addEventListener("offline", () => toast("You are offline")); addEventListener("online", () => { toast("Back online"); loadProducts(); loadCart(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "/" && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) { e.preventDefault(); $("#hk-search-input").focus(); } });
   if (S.session) S.cart = read("hk_cart", S.cart);
   paintNav(); loadProducts();
   if (S.session) { loadCart(); loadWish(); }
